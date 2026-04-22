@@ -1,0 +1,634 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes, viewport-fit=cover">
+    <title>PharmaCare Pharmacy | Enhanced POS</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- SheetJS for Excel export -->
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Inter', sans-serif; }
+        body { background: #eef2f7; padding: 16px; }
+        @media (min-width: 768px) { body { padding: 24px 20px; } }
+        .app-container { max-width: 1600px; margin: 0 auto; }
+        .header {
+            background: linear-gradient(135deg, #0b3b3f 0%, #1c6e6b 100%);
+            border-radius: 24px;
+            padding: 16px 20px;
+            margin-bottom: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+            box-shadow: 0 8px 20px -6px rgba(0, 32, 32, 0.2);
+        }
+        .pharmacy-brand h1 { font-size: 1.5rem; font-weight: 700; color: white; }
+        @media (min-width: 480px) { .pharmacy-brand h1 { font-size: 1.9rem; } }
+        .pharmacy-brand p { color: #cff7f0; font-size: 0.75rem; margin-top: 4px; }
+        .user-info { background: rgba(255,255,255,0.2); border-radius: 60px; padding: 6px 14px; color: white; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+        .logout-btn { background: #c25a5a; border: none; padding: 5px 12px; border-radius: 40px; color: white; cursor: pointer; font-weight: 600; font-size: 0.85rem; }
+        .tabs-nav { display: flex; gap: 8px; margin-bottom: 20px; flex-wrap: wrap; }
+        .tab-btn {
+            background: white; border: none; padding: 10px 18px; border-radius: 40px; font-weight: 600;
+            display: flex; align-items: center; gap: 8px; cursor: pointer; transition: 0.2s;
+            color: #2c3e44; box-shadow: 0 1px 3px rgba(0,0,0,0.05); font-size: 0.85rem;
+        }
+        @media (min-width: 480px) { .tab-btn { padding: 12px 28px; font-size: 1rem; } }
+        .tab-btn.active { background: #1c6e6b; color: white; }
+        .tab-pane { display: none; animation: fadeIn 0.2s ease; }
+        .tab-pane.active-pane { display: block; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(4px);} to { opacity: 1; transform: translateY(0);} }
+        .pos-layout { display: flex; flex-direction: column; gap: 20px; }
+        @media (min-width: 900px) { .pos-layout { display: grid; grid-template-columns: 1fr 380px; } }
+        .products-grid, .cart-panel, .inv-table-wrapper, .reports-container, .analytics-card, .lowstock-panel { background: white; border-radius: 24px; padding: 16px; box-shadow: 0 4px 12px rgba(0,0,0,0.05); }
+        .section-title { font-size: 1.25rem; font-weight: 600; margin-bottom: 16px; display: flex; align-items: center; gap: 10px; color: #1e4a4a; border-left: 4px solid #1c6e6b; padding-left: 12px; }
+        .search-bar { margin-bottom: 16px; width: 100%; }
+        .search-bar input { width: 100%; padding: 12px 16px; border: 1px solid #cbdcd9; border-radius: 60px; font-size: 0.9rem; outline: none; transition: 0.2s; background: white; }
+        .search-bar input:focus { border-color: #1c6e6b; box-shadow: 0 0 0 2px rgba(28,110,107,0.2); }
+        .inventory-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+            gap: 12px;
+            max-height: 520px;
+            overflow-y: auto;
+            padding: 4px 2px;
+        }
+        .product-card {
+            background: #fefefe;
+            border: 1px solid #e2edf0;
+            border-radius: 20px;
+            padding: 12px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            transition: 0.1s;
+        }
+        .stock-low { background-color: #fff3cd !important; border-left: 4px solid #ffc107; }
+        .stock-zero { background-color: #ffe0e0 !important; border-left: 4px solid #dc3545; }
+        .expiry-warning { font-weight: bold; color: #dc3545; }
+        .product-info-row { margin: 4px 0; font-size: 0.85rem; display: flex; justify-content: space-between; }
+        .prod-name { font-weight: 700; font-size: 0.95rem; margin-bottom: 6px; }
+        .prod-price { color: #1c6e6b; font-weight: 700; font-size: 1.1rem; margin: 6px 0; }
+        .add-to-cart { background: #1c6e6b; border: none; width: 100%; padding: 8px; border-radius: 40px; color: white; font-weight: 600; cursor: pointer; margin-top: 8px; font-size: 0.85rem; }
+        .cart-panel { display: flex; flex-direction: column; gap: 16px; }
+        .cart-items { max-height: 380px; overflow-y: auto; padding-right: 4px; }
+        .cart-item { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #e9ecef; padding: 10px 0; flex-wrap: wrap; gap: 8px; }
+        .cart-qty button { background: #eef2f7; border: none; width: 28px; height: 28px; border-radius: 30px; font-weight: bold; cursor: pointer; }
+        .cart-total-row { font-weight: 800; font-size: 1.1rem; border-top: 2px dashed #cbdcd9; padding-top: 12px; }
+        .checkout-btn { background: #0f5c58; color: white; border: none; padding: 14px; border-radius: 60px; font-weight: 700; cursor: pointer; width: 100%; }
+        .inventory-split { display: flex; flex-direction: column; gap: 20px; }
+        @media (min-width: 800px) { .inventory-split { flex-direction: row; } .inventory-main { flex: 2; } .inventory-side { flex: 1; } }
+        .scrollable-table { overflow-x: auto; max-height: 500px; overflow-y: auto; }
+        .scrollable-list { max-height: 500px; overflow-y: auto; padding-right: 8px; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid #e2edf0; font-size: 0.85rem; }
+        th { background: #f1f8f6; color: #1f5e5a; position: sticky; top: 0; }
+        .edit-btn, .del-btn, .print-receipt-btn { background: none; border: none; margin: 0 4px; cursor: pointer; font-size: 1rem; }
+        .add-prod-btn { background: #1c6e6b; border: none; padding: 10px 18px; border-radius: 40px; color: white; font-weight: 600; margin-bottom: 16px; display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
+        .stat-card { background: white; border-radius: 20px; padding: 16px; flex: 1; border: 1px solid #ddebe8; min-width: 160px; }
+        .stat-number { font-size: 1.5rem; font-weight: 800; color: #1c6e6b; }
+        .reports-split { display: flex; flex-direction: column; gap: 20px; }
+        @media (min-width: 800px) { .reports-split { flex-direction: row; } .reports-split > div { flex: 1; } }
+        .scrollable-panel { max-height: 450px; overflow-y: auto; padding-right: 6px; }
+        .product-tally-item { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #e2edf0; }
+        .analytics-filters { display: flex; gap: 8px; margin-bottom: 20px; flex-wrap: wrap; }
+        .filter-btn { background: #e2e8f0; border: none; padding: 8px 16px; border-radius: 40px; font-weight: 600; cursor: pointer; font-size: 0.8rem; transition: 0.2s; }
+        .filter-btn.active { background: #1c6e6b; color: white; }
+        .analytics-stats { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 16px; }
+        .export-buttons { display: flex; gap: 12px; margin-top: 20px; flex-wrap: wrap; }
+        .export-btn { background: #0f5c58; color: white; border: none; padding: 10px 20px; border-radius: 40px; font-weight: 600; cursor: pointer; font-size: 0.85rem; display: inline-flex; align-items: center; gap: 8px; }
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); justify-content: center; align-items: center; z-index: 1000; padding: 16px; }
+        .modal.active { display: flex; }
+        .modal-content { background: white; width: 100%; max-width: 520px; border-radius: 28px; padding: 24px; max-height: 90vh; overflow-y: auto; }
+        .modal-content h3 { font-size: 1.5rem; margin-bottom: 20px; color: #1c6e6b; }
+        .modal-content input, .modal-content select { width: 100%; padding: 12px 16px; margin: 8px 0 16px; border: 1px solid #cbdcd9; border-radius: 60px; font-size: 0.95rem; outline: none; background: white; }
+        .modal-content input:focus { border-color: #1c6e6b; box-shadow: 0 0 0 2px rgba(28,110,107,0.2); }
+        .modal-buttons { display: flex; justify-content: flex-end; gap: 12px; margin-top: 20px; }
+        .modal-buttons button { padding: 10px 22px; border-radius: 60px; border: none; font-weight: 600; cursor: pointer; transition: 0.2s; }
+        .modal-buttons button:first-child { background: #e2e8f0; color: #2c3e44; }
+        .modal-buttons button:last-child { background: #1c6e6b; color: white; }
+        .discount-toggle-btn { background: #e2e8f0; border: none; padding: 12px; border-radius: 60px; font-weight: 600; cursor: pointer; width: 100%; margin-bottom: 16px; transition: 0.2s; }
+        .discount-toggle-btn.active { background: #1c6e6b; color: white; }
+        .login-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #0b3b3f; display: flex; justify-content: center; align-items: center; z-index: 2000; padding: 16px; }
+        .login-card { background: white; padding: 32px 28px; border-radius: 40px; width: 100%; max-width: 400px; text-align: center; box-shadow: 0 20px 35px rgba(0,0,0,0.2); }
+        .login-card h2 { color: #1c6e6b; margin-bottom: 8px; }
+        .login-card p { color: #5f7f7c; margin-bottom: 24px; }
+        .login-card input { width: 100%; padding: 14px 18px; margin: 12px 0; border-radius: 60px; border: 1px solid #cbdcd9; font-size: 1rem; outline: none; background: white; }
+        .login-card input:focus { border-color: #1c6e6b; box-shadow: 0 0 0 2px rgba(28,110,107,0.2); }
+        .login-btn { background: #1c6e6b; color: white; border: none; padding: 14px; border-radius: 60px; width: 100%; font-weight: bold; cursor: pointer; font-size: 1rem; transition: 0.2s; }
+        .login-btn:hover { background: #0e4f4c; }
+        .hidden { display: none; }
+        .profit-text { color: #218b6f; font-weight: 600; }
+        .lowstock-item { padding: 12px; border-bottom: 1px solid #e2edf0; border-radius: 12px; margin-bottom: 8px; }
+        .toggle-switch { display: flex; align-items: center; gap: 12px; margin: 8px 0 16px; }
+    </style>
+</head>
+<body>
+<div id="loginOverlay" class="login-overlay">
+    <div class="login-card">
+        <h2><i class="fas fa-prescription-bottle"></i> PharmaCare</h2>
+        <p>Login to Pharmacy POS</p>
+        <input type="text" id="loginUsername" placeholder="Username" autocomplete="off">
+        <input type="password" id="loginPassword" placeholder="Password">
+        <button id="loginBtn" class="login-btn">Login</button>
+        <div id="loginError" style="color:#c25a5a; margin-top:12px; font-size:0.85rem;"></div>
+    </div>
+</div>
+
+<div id="mainApp" class="app-container hidden">
+    <div class="header">
+        <div class="pharmacy-brand">
+            <h1><i class="fas fa-prescription-bottle"></i> PharmaCare Pharmacy</h1>
+            <p>Smart POS • Inventory • Analytics</p>
+        </div>
+        <div class="user-info">
+            <span><i class="fas fa-user"></i> <span id="currentUserRole"></span></span>
+            <button id="logoutBtn" class="logout-btn"><i class="fas fa-sign-out-alt"></i> Logout</button>
+        </div>
+    </div>
+    <div class="tabs-nav" id="tabsNav"></div>
+
+    <!-- POS TAB -->
+    <div id="posTab" class="tab-pane">
+        <div class="pos-layout">
+            <div class="products-grid">
+                <div class="section-title"><i class="fas fa-capsules"></i> Pharmacy Stock</div>
+                <div class="search-bar">
+                    <input type="text" id="productSearchInput" placeholder="🔍 Search products by name..." autocomplete="off">
+                </div>
+                <div id="productListContainer" class="inventory-grid"></div>
+            </div>
+            <div class="cart-panel">
+                <div class="section-title"><i class="fas fa-shopping-cart"></i> Current Sale</div>
+                <div id="cartItemsContainer" class="cart-items"></div>
+                <div id="cartTotalDisplay" class="cart-total-row">Total: ₱0.00</div>
+                <div id="cartProfitDisplay" class="profit-text"></div>
+                <button id="checkoutBtn" class="checkout-btn"><i class="fas fa-receipt"></i> Checkout</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- INVENTORY TAB with split and search -->
+    <div id="inventoryTab" class="tab-pane">
+        <div id="adminInventoryActions" class="hidden"><button id="openAddProductModalBtn" class="add-prod-btn"><i class="fas fa-plus-circle"></i> Add New Product</button></div>
+        <div class="inventory-split">
+            <div class="inventory-main">
+                <div class="inv-table-wrapper" style="padding:0; background:transparent;">
+                    <div class="section-title"><i class="fas fa-list-ul"></i> Complete Inventory</div>
+                    <div class="search-bar" style="margin-bottom:12px;">
+                        <input type="text" id="inventorySearchInput" placeholder="🔍 Search inventory..." autocomplete="off">
+                    </div>
+                    <div class="scrollable-table">
+                        <table id="inventoryTable">
+                            <thead><tr><th>ID</th><th>Name</th><th>Selling Price</th><th id="costHeader">Cost</th><th>Stock</th><th>Expiry</th><th>VAT</th><th>Actions</th></tr></thead>
+                            <tbody id="inventoryTbody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+            <div class="inventory-side">
+                <div class="lowstock-panel" style="height:100%;">
+                    <div class="section-title"><i class="fas fa-exclamation-triangle"></i> Low / Out of Stock</div>
+                    <div id="lowStockList" class="scrollable-list"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- EXPIRY TAB -->
+    <div id="expiryTab" class="tab-pane">
+        <div class="products-grid">
+            <div class="section-title"><i class="fas fa-calendar-exclamation"></i> Products Expiring This Month</div>
+            <div class="scrollable-table" style="max-height:500px; overflow-y:auto;">
+                <table style="width:100%">
+                    <thead><tr><th>ID</th><th>Product Name</th><th>Stock</th><th>Expiration Date</th><th>Status</th></tr></thead>
+                    <tbody id="expiryTbody"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- REPORTS TAB -->
+    <div id="reportsTab" class="tab-pane">
+        <div class="reports-split">
+            <div class="products-grid">
+                <div class="section-title"><i class="fas fa-history"></i> Recent Transactions</div>
+                <div id="transactionsHistory" class="scrollable-panel"></div>
+            </div>
+            <div class="products-grid">
+                <div class="section-title"><i class="fas fa-chart-simple"></i> Products Sold This Month</div>
+                <div id="monthlyTallyContainer" class="scrollable-panel"></div>
+                <div class="profit-text" style="margin-top:12px; text-align:right;" id="monthlyTotalInfo"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ANALYTICS TAB (only visible to admin) -->
+    <div id="analyticsTab" class="tab-pane">
+        <div class="analytics-card">
+            <div class="section-title"><i class="fas fa-chart-line"></i> Sales Analytics</div>
+            <div class="analytics-filters">
+                <button class="filter-btn" data-range="today">Today</button>
+                <button class="filter-btn" data-range="7days">Last 7 Days</button>
+                <button class="filter-btn" data-range="30days">Last 30 Days</button>
+                <button class="filter-btn" data-range="year">Last Year</button>
+            </div>
+            <div id="analyticsResult" class="analytics-stats"></div>
+            <div id="inventoryStats" class="analytics-stats" style="margin-top: 20px; border-top: 1px solid #e2edf0; padding-top: 20px;"></div>
+            <div class="export-buttons">
+                <button id="exportMonthlyBtn" class="export-btn"><i class="fas fa-file-excel"></i> Export Monthly Sales (Excel)</button>
+                <button id="exportYearlyBtn" class="export-btn"><i class="fas fa-file-excel"></i> Export Yearly Sales (Excel)</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ADMIN TAB (only visible to admin) -->
+    <div id="adminTab" class="tab-pane">
+        <div class="products-grid">
+            <h3><i class="fas fa-users-cog"></i> Manage Cashier Accounts</h3>
+            <input type="text" id="newCashierUser" placeholder="Username" style="padding:12px; margin:8px 0; width:100%; border-radius:60px; border:1px solid #cbdcd9;">
+            <input type="password" id="newCashierPass" placeholder="Password" style="padding:12px; margin:8px 0; width:100%; border-radius:60px; border:1px solid #cbdcd9;">
+            <button id="addCashierBtn" class="add-prod-btn" style="margin-top:8px;"><i class="fas fa-user-plus"></i> Add Cashier</button>
+            <div id="cashierList" style="margin-top:20px;"></div>
+        </div>
+    </div>
+</div>
+
+<!-- MODALS -->
+<div id="addProductModal" class="modal"><div class="modal-content"><h3>New Product</h3><input type="text" id="prodName" placeholder="Product Name"><input type="number" id="prodCost" step="0.01" placeholder="Cost Price (₱)"><input type="number" id="prodPrice" step="0.01" placeholder="Base Price (₱)"><input type="number" id="prodStock" step="1" placeholder="Initial Stock"><input type="date" id="prodExpiry"><div class="toggle-switch"><label>VATable (12% added)</label><input type="checkbox" id="prodVatable"></div><div class="modal-buttons"><button id="cancelProductBtn">Cancel</button><button id="saveProductBtn">Save Product</button></div></div></div>
+<div id="editProductModal" class="modal"><div class="modal-content"><h3>Edit Product</h3><input type="hidden" id="editProdId"><input type="text" id="editProdName" placeholder="Product Name"><input type="number" id="editProdCost" step="0.01" placeholder="Cost" style="display:none;"><input type="number" id="editProdBasePrice" step="0.01" placeholder="Base Price" style="display:none;"><input type="number" id="editProdStock" step="1" placeholder="Stock Quantity"><input type="date" id="editProdExpiry"><div class="toggle-switch" style="display:none;"><label>VATable</label><input type="checkbox" id="editProdVatable"></div><div class="modal-buttons"><button id="cancelEditBtn">Cancel</button><button id="saveEditBtn">Save Changes</button></div></div></div>
+<div id="checkoutModal" class="modal"><div class="modal-content"><h3><i class="fas fa-receipt"></i> Checkout Summary</h3><div id="checkoutCartItems" style="max-height:200px; overflow-y:auto; background:#f9fafb; padding:12px; border-radius:24px; margin-bottom:16px;"></div><div id="checkoutTotalsBreakdown" style="background:#f1f5f9; padding:12px; border-radius:24px; margin-bottom:16px;"></div><div id="vatBreakdownBlock" style="font-size:0.85rem; color:#4b5563; margin-bottom:16px;"></div><button id="discountToggleBtn" class="discount-toggle-btn">👵 Senior/PWD Discount (20%) OFF</button><label style="font-weight:600;">Tendered Amount (₱)</label><input type="number" id="tenderedAmount" step="0.01" placeholder="0.00"><div id="changeDue" style="font-weight:bold; margin:16px 0; background:#e6f7f0; padding:12px; border-radius:60px; text-align:center;"></div><div class="modal-buttons"><button id="cancelCheckoutBtn">Cancel</button><button id="confirmCheckoutBtn">Confirm & Print</button></div></div></div>
+
+<script>
+    // Data stores
+    let products = [];
+    let transactions = [];
+    let cart = [];
+    let currentUser = null;
+    let users = [];
+    let discountActive = false;
+    let monthlyProductSales = {};
+    let productSearchQuery = "";
+    let inventorySearchQuery = "";
+
+    // Helper: load/save users
+    function saveUsers() { localStorage.setItem("ph_users", JSON.stringify(users)); }
+    function loadUsers() {
+        const stored = localStorage.getItem("ph_users");
+        if(stored) users = JSON.parse(stored);
+        else users = [{ username: "admin", password: "00000", role: "admin" }];
+        saveUsers();
+    }
+    function saveData() { localStorage.setItem("ph_prods", JSON.stringify(products)); localStorage.setItem("ph_trans", JSON.stringify(transactions)); saveMonthlyTally(); }
+    function loadData() { products = JSON.parse(localStorage.getItem("ph_prods") || "[]"); transactions = JSON.parse(localStorage.getItem("ph_trans") || "[]"); loadMonthlyTally(); checkMonthlyReset(); }
+    function saveMonthlyTally() { localStorage.setItem("ph_monthly_tally", JSON.stringify(monthlyProductSales)); }
+    function loadMonthlyTally() { monthlyProductSales = JSON.parse(localStorage.getItem("ph_monthly_tally") || "{}"); }
+    function checkMonthlyReset() { const last = localStorage.getItem("ph_last_reset_month"); const now = new Date(); const cur = `${now.getFullYear()}-${now.getMonth()}`; if(last !== cur) { monthlyProductSales = {}; localStorage.setItem("ph_last_reset_month", cur); saveMonthlyTally(); } }
+    function recordSaleToMonthlyTally(items) { items.forEach(i=>{ if(!monthlyProductSales[i.productId]) monthlyProductSales[i.productId]={name:i.name, quantitySold:0, totalRevenue:0}; monthlyProductSales[i.productId].quantitySold+=i.quantity; monthlyProductSales[i.productId].totalRevenue+=i.effectivePrice*i.quantity; monthlyProductSales[i.productId].name=i.name; }); saveMonthlyTally(); }
+
+    function getEffectivePrice(p) { let price = p.basePrice; if(p.vatable) price*=1.12; return parseFloat(price.toFixed(2)); }
+    function calculateCartTotals() { let total=0,profit=0,vat=0; cart.forEach(i=>{ total+=i.effectivePrice*i.quantity; profit+=(i.effectivePrice-i.cost)*i.quantity; if(i.vatable) vat+=(i.effectivePrice-i.basePrice)*i.quantity; }); return {total,profit,vat}; }
+    function getStockExpiryClass(prod) { let stockClass = ''; if(prod.stock === 0) stockClass = 'stock-zero'; else if(prod.stock <= 5) stockClass = 'stock-low'; const isExpiring = isExpiringThisMonth(prod.expiry); return { stockClass, isExpiring }; }
+    function isExpiringThisMonth(expiryStr) { if(!expiryStr) return false; const today = new Date(); const exp = new Date(expiryStr); return exp.getFullYear() === today.getFullYear() && exp.getMonth() === today.getMonth(); }
+
+    // POS display: top 8 most sold or filtered (alphabetical for fallback)
+    function getDisplayProducts() {
+        if(productSearchQuery.trim() !== "") {
+            const q = productSearchQuery.toLowerCase();
+            return products.filter(p => p.name.toLowerCase().includes(q)).sort((a,b) => a.name.localeCompare(b.name));
+        }
+        const sorted = Object.values(monthlyProductSales).sort((a,b)=>b.quantitySold - a.quantitySold);
+        const topIds = sorted.slice(0,8).map(s => parseInt(Object.keys(monthlyProductSales).find(k=>monthlyProductSales[k].name===s.name)));
+        let topProducts = topIds.map(id=>products.find(p=>p.id===id)).filter(p=>p);
+        if(topProducts.length < 8) {
+            const others = products.filter(p => !topIds.includes(p.id)).sort((a,b) => a.name.localeCompare(b.name));
+            topProducts = [...topProducts, ...others].slice(0,8);
+        }
+        return topProducts;
+    }
+
+    function renderProductsForPOS() {
+        const container = document.getElementById('productListContainer');
+        if(!container) return;
+        const displayProducts = getDisplayProducts();
+        if(displayProducts.length===0) { container.innerHTML='<div style="padding:40px;text-align:center;">No products</div>'; return; }
+        container.innerHTML = '';
+        displayProducts.forEach(p => {
+            const price = getEffectivePrice(p);
+            const { stockClass, isExpiring } = getStockExpiryClass(p);
+            const expiryHtml = p.expiry ? `<div class="product-info-row"><span>Expiry:</span><span class="${isExpiring ? 'expiry-warning' : ''}">${p.expiry}</span></div>` : '<div class="product-info-row"><span>Expiry:</span><span>—</span></div>';
+            const card = document.createElement('div');
+            card.className = `product-card ${stockClass}`;
+            card.innerHTML = `<div class="prod-name">${escapeHtml(p.name)}</div><div class="product-info-row"><span>Stock:</span><span>${p.stock}</span></div>${expiryHtml}<div class="prod-price">₱${price.toFixed(2)}</div><button class="add-to-cart" data-id="${p.id}" ${p.stock<=0?'disabled':''}>Add to Cart</button>`;
+            container.appendChild(card);
+        });
+        document.querySelectorAll('.add-to-cart').forEach(btn=>btn.addEventListener('click',()=>addToCart(parseInt(btn.dataset.id))));
+    }
+
+    function addToCart(id) { const p = products.find(x=>x.id===id); if(!p || p.stock<=0) return; const effPrice = getEffectivePrice(p); const existing = cart.find(i=>i.productId===id); if(existing) { if(existing.quantity+1 > p.stock) { alert("Stock limit"); return; } existing.quantity++; } else cart.push({ productId:id, name:p.name, effectivePrice:effPrice, cost:p.cost, quantity:1, vatable:p.vatable, basePrice:p.basePrice }); renderCart(); renderProductsForPOS(); }
+    
+    function renderCart() {
+        const container = document.getElementById('cartItemsContainer');
+        if(!container) return;
+        if(cart.length===0) { container.innerHTML='<div style="text-align:center;padding:30px;">Cart empty</div>'; document.getElementById('cartTotalDisplay').innerHTML='Total: ₱0.00'; document.getElementById('cartProfitDisplay').innerHTML=''; return; }
+        let html='';
+        cart.forEach((item,idx)=>{ html+=`<div class="cart-item"><div><strong>${escapeHtml(item.name)}</strong><br>₱${item.effectivePrice.toFixed(2)}</div><div class="cart-qty"><button class="qty-dec" data-idx="${idx}">-</button><span>${item.quantity}</span><button class="qty-inc" data-idx="${idx}">+</button><button class="cart-remove" data-idx="${idx}"><i class="fas fa-trash"></i></button></div><div>₱${(item.effectivePrice*item.quantity).toFixed(2)}</div></div>`; });
+        container.innerHTML = html;
+        const {total,profit} = calculateCartTotals();
+        document.getElementById('cartTotalDisplay').innerHTML = `<strong>Total: ₱${total.toFixed(2)}</strong>`;
+        if(currentUser && currentUser.role === 'admin') {
+            document.getElementById('cartProfitDisplay').innerHTML = `Expected profit: ₱${profit.toFixed(2)}`;
+        } else {
+            document.getElementById('cartProfitDisplay').innerHTML = '';
+        }
+        attachCartEvents();
+    }
+    function attachCartEvents() {
+        document.querySelectorAll('.qty-dec').forEach(btn=>btn.addEventListener('click',()=>{ let i=parseInt(btn.dataset.idx); if(cart[i].quantity>1) cart[i].quantity--; else cart.splice(i,1); renderCart(); renderProductsForPOS(); }));
+        document.querySelectorAll('.qty-inc').forEach(btn=>btn.addEventListener('click',()=>{ let i=parseInt(btn.dataset.idx); let p=products.find(x=>x.id===cart[i].productId); if(cart[i].quantity+1 > p.stock) alert("Stock limit"); else cart[i].quantity++; renderCart(); renderProductsForPOS(); }));
+        document.querySelectorAll('.cart-remove').forEach(btn=>btn.addEventListener('click',()=>{ cart.splice(parseInt(btn.dataset.idx),1); renderCart(); renderProductsForPOS(); }));
+    }
+
+    function renderInventoryTable() {
+        const tbody = document.getElementById('inventoryTbody');
+        if(!tbody) return;
+        const isAdmin = currentUser.role === 'admin';
+        let filtered = products;
+        if(inventorySearchQuery.trim() !== "") {
+            const q = inventorySearchQuery.toLowerCase();
+            filtered = products.filter(p => p.name.toLowerCase().includes(q));
+        }
+        filtered.sort((a,b) => a.name.localeCompare(b.name));
+        tbody.innerHTML = '';
+        filtered.forEach(p => {
+            const selling = getEffectivePrice(p);
+            const { stockClass, isExpiring } = getStockExpiryClass(p);
+            const rowClass = stockClass;
+            const row = tbody.insertRow();
+            if(rowClass) row.className = rowClass;
+            row.insertCell(0).innerText = p.id;
+            row.insertCell(1).innerText = p.name;
+            row.insertCell(2).innerText = `₱${selling.toFixed(2)}`;
+            if(isAdmin) row.insertCell(3).innerText = `₱${p.cost.toFixed(2)}`;
+            row.insertCell(isAdmin?4:3).innerText = p.stock;
+            const expiryCell = row.insertCell(isAdmin?5:4);
+            expiryCell.innerText = p.expiry || '—';
+            if(isExpiring) expiryCell.className = 'expiry-warning';
+            row.insertCell(isAdmin?6:5).innerText = p.vatable ? 'Yes' : 'No';
+            const actions = row.insertCell(isAdmin?7:6);
+            const editBtn = document.createElement('button'); editBtn.innerHTML='<i class="fas fa-edit"></i>'; editBtn.className='edit-btn'; editBtn.onclick = () => openEditModal(p.id);
+            actions.appendChild(editBtn);
+            if(isAdmin) { const delBtn = document.createElement('button'); delBtn.innerHTML='<i class="fas fa-trash"></i>'; delBtn.className='del-btn'; delBtn.onclick = () => { if(confirm("Delete?")) { products=products.filter(x=>x.id!==p.id); cart=cart.filter(c=>c.productId!==p.id); saveData(); renderUI(); } }; actions.appendChild(delBtn); }
+        });
+        const lowStockDiv = document.getElementById('lowStockList');
+        let lowStockProds = products.filter(p => p.stock <= 5);
+        lowStockProds.sort((a,b) => a.name.localeCompare(b.name));
+        lowStockDiv.innerHTML = lowStockProds.length ? lowStockProds.map(p => `<div class="lowstock-item ${p.stock===0?'stock-zero':'stock-low'}"><strong>${escapeHtml(p.name)}</strong><br>Stock: ${p.stock} | Exp: ${p.expiry||'N/A'}</div>`).join('') : '<div>No low stock items</div>';
+    }
+
+    function renderExpiryTab() {
+        const tbody = document.getElementById('expiryTbody');
+        if(!tbody) return;
+        let expiring = products.filter(p => p.expiry && isExpiringThisMonth(p.expiry));
+        expiring.sort((a,b) => a.name.localeCompare(b.name));
+        tbody.innerHTML = expiring.length ? expiring.map(p => `<tr><td>${p.id}</td><td>${escapeHtml(p.name)}</td><td>${p.stock}</td><td class="expiry-warning">${p.expiry}</td><td>Expiring soon</td></tr>`).join('') : '<tr><td colspan="5">No products expiring this month</td></tr>';
+    }
+
+    function openEditModal(id) { 
+        const p = products.find(x=>x.id===id); if(!p) return; const isAdmin = currentUser.role === 'admin';
+        document.getElementById('editProdId').value = p.id; document.getElementById('editProdName').value = p.name; document.getElementById('editProdStock').value = p.stock; document.getElementById('editProdExpiry').value = p.expiry || '';
+        if(isAdmin) { 
+            document.getElementById('editProdCost').style.display = 'block'; document.getElementById('editProdBasePrice').style.display = 'block'; document.getElementById('editProdVatable').parentElement.style.display = 'flex';
+            document.getElementById('editProdCost').value = p.cost; document.getElementById('editProdBasePrice').value = p.basePrice; document.getElementById('editProdVatable').checked = p.vatable;
+        } else {
+            document.getElementById('editProdCost').style.display = 'none'; document.getElementById('editProdBasePrice').style.display = 'none'; document.getElementById('editProdVatable').parentElement.style.display = 'none';
+        }
+        document.getElementById('editProductModal').classList.add('active');
+    }
+    function saveEditModal() {
+        const id = parseInt(document.getElementById('editProdId').value); const p = products.find(x=>x.id===id); if(!p) return;
+        p.name = document.getElementById('editProdName').value.trim() || p.name; p.stock = parseInt(document.getElementById('editProdStock').value) || 0; p.expiry = document.getElementById('editProdExpiry').value;
+        if(currentUser.role === 'admin') { p.cost = parseFloat(document.getElementById('editProdCost').value) || 0; p.basePrice = parseFloat(document.getElementById('editProdBasePrice').value) || 0; p.vatable = document.getElementById('editProdVatable').checked; }
+        cart = cart.map(item => { if(item.productId===id) { const up=products.find(x=>x.id===id); item.effectivePrice=getEffectivePrice(up); item.cost=up.cost; item.name=up.name; item.vatable=up.vatable; item.basePrice=up.basePrice; } return item; });
+        saveData(); renderUI(); document.getElementById('editProductModal').classList.remove('active');
+    }
+    function addNewProduct() {
+        const name = document.getElementById('prodName').value.trim(); const cost = parseFloat(document.getElementById('prodCost').value); const base = parseFloat(document.getElementById('prodPrice').value); const stock = parseInt(document.getElementById('prodStock').value); const expiry = document.getElementById('prodExpiry').value; const vat = document.getElementById('prodVatable').checked;
+        if(!name || isNaN(cost) || isNaN(base)) return alert("Complete all fields");
+        const newId = products.length ? Math.max(...products.map(p=>p.id))+1 : 1;
+        products.push({ id:newId, name, cost, basePrice:base, stock, expiry, vatable:vat });
+        saveData(); document.getElementById('addProductModal').classList.remove('active'); renderUI();
+    }
+    function printReceipt(trans, discountAmount, discountType, tendered, change, finalTotal, subtotal, vatAmount) {
+        const itemsHtml = trans.items.map(i => `<div>${i.quantity} x ${i.name} @ ₱${i.effectivePrice.toFixed(2)} = ₱${(i.effectivePrice*i.quantity).toFixed(2)}</div>`).join('');
+        const win = window.open('','_blank','width=400,height=600');
+        win.document.write(`<html><head><title>Receipt</title><style>body{font-family:monospace;padding:20px;text-align:center;}</style></head><body><div><h3>PHARMACARE PHARMACY</h3><p>123 Health Ave, Manila<br>Tel: (02)81234567</p><p>${new Date().toLocaleString()}</p><hr>${itemsHtml}<hr><div>SUBTOTAL: ₱${subtotal.toFixed(2)}</div>${vatAmount>0?`<div>VATable Sales: ₱${(subtotal-vatAmount).toFixed(2)}</div><div>VAT 12%: ₱${vatAmount.toFixed(2)}</div>`:''}${discountAmount>0?`<div>DISCOUNT (20%): -₱${discountAmount.toFixed(2)}</div>`:''}<div><strong>TOTAL: ₱${finalTotal.toFixed(2)}</strong></div><div>TENDERED: ₱${tendered.toFixed(2)}</div><div>CHANGE: ₱${change.toFixed(2)}</div><hr><p>Thank you!<br>This serves as official receipt.</p></div><script>window.onload=function(){window.print();window.close();};<\/script></body></html>`);
+        win.document.close();
+    }
+    function confirmCheckout() {
+        if(cart.length===0) return; const { total, vatAmount } = calculateCartTotals(); const discountAmount = discountActive ? total * 0.20 : 0; const finalTotal = total - discountAmount; const tendered = parseFloat(document.getElementById('tenderedAmount').value) || 0; if(tendered < finalTotal) { alert("Insufficient tender"); return; } const change = tendered - finalTotal;
+        for(let item of cart) { const p = products.find(x=>x.id===item.productId); if(p) p.stock -= item.quantity; }
+        const transactionItems = cart.map(item => ({ productId:item.productId, name:item.name, effectivePrice:item.effectivePrice, cost:item.cost, quantity:item.quantity, profit:(item.effectivePrice-item.cost)*item.quantity, vatable:item.vatable, basePrice:item.basePrice }));
+        const transProfit = transactionItems.reduce((s,i)=>s+i.profit,0) - discountAmount;
+        const newTrans = { id: transactions.length?Math.max(...transactions.map(t=>t.id))+1:1, date:new Date().toLocaleString(), items:transactionItems, subtotal:total, vatAmount, discountAmount, totalAmount:finalTotal, totalProfit:transProfit, discountType: discountActive?"Senior/PWD":"None", tendered, change };
+        transactions.push(newTrans); recordSaleToMonthlyTally(transactionItems); printReceipt(newTrans, discountAmount, discountActive?"Senior":"", tendered, change, finalTotal, total, vatAmount);
+        cart = []; saveData(); renderUI(); document.getElementById('checkoutModal').classList.remove('active'); alert("Sale completed, receipt printed.");
+    }
+    function renderReports() {
+        const historyDiv = document.getElementById('transactionsHistory'); const isAdmin = currentUser.role === 'admin';
+        historyDiv.innerHTML = transactions.length===0 ? '<div>No sales yet</div>' : [...transactions].reverse().map(t => `<div class="transaction-item"><div>${t.date}</div><div>Total: ₱${t.totalAmount.toFixed(2)} ${isAdmin ? `| Profit: ₱${t.totalProfit.toFixed(2)}` : ''}</div><button class="print-receipt-btn" data-id="${t.id}"><i class="fas fa-print"></i> Reprint</button></div>`).join('');
+        document.querySelectorAll('.print-receipt-btn').forEach(btn=>btn.addEventListener('click',()=>{ const t=transactions.find(tx=>tx.id===parseInt(btn.dataset.id)); if(t) printReceipt(t, t.discountAmount, t.discountType, t.tendered, t.change, t.totalAmount, t.subtotal, t.vatAmount); }));
+        const tallyDiv = document.getElementById('monthlyTallyContainer'); const tallyArray = Object.values(monthlyProductSales).sort((a,b)=>b.quantitySold - a.quantitySold);
+        tallyDiv.innerHTML = tallyArray.length===0 ? '<div>No products sold this month.</div>' : tallyArray.map(p => `<div class="product-tally-item"><span><strong>${escapeHtml(p.name)}</strong> x${p.quantitySold}</span><span>₱${p.totalRevenue.toFixed(2)}</span></div>`).join('');
+        document.getElementById('monthlyTotalInfo').innerHTML = `Total Monthly Sales: ₱${tallyArray.reduce((s,p)=>s+p.totalRevenue,0).toFixed(2)}`;
+    }
+    
+    // Export functions
+    function exportToExcel(transactionsToExport, periodName) {
+        if(transactionsToExport.length === 0) {
+            alert("No data available for export.");
+            return;
+        }
+        // Prepare transaction rows
+        const rows = [];
+        transactionsToExport.forEach(t => {
+            t.items.forEach(item => {
+                rows.push({
+                    "Date": t.date,
+                    "Transaction ID": t.id,
+                    "Product": item.name,
+                    "Quantity": item.quantity,
+                    "Unit Price (₱)": item.effectivePrice,
+                    "Subtotal (₱)": item.effectivePrice * item.quantity,
+                    "Discount (₱)": t.discountAmount,
+                    "Total Amount (₱)": t.totalAmount,
+                    "Profit (₱)": item.profit
+                });
+            });
+        });
+        const summary = {
+            "Period": periodName,
+            "Total Transactions": transactionsToExport.length,
+            "Total Revenue (₱)": transactionsToExport.reduce((s,t)=>s+t.totalAmount,0),
+            "Total Profit (₱)": transactionsToExport.reduce((s,t)=>s+t.totalProfit,0),
+            "Total Items Sold": transactionsToExport.reduce((s,t)=>s+t.items.reduce((a,i)=>a+i.quantity,0),0)
+        };
+        const wsData = [["SALES DETAILS"], []];
+        wsData.push(["Period:", periodName], ["Export Date:", new Date().toLocaleString()], []);
+        wsData.push(["Summary"], ["Total Transactions", summary["Total Transactions"]], ["Total Revenue (₱)", summary["Total Revenue (₱)"]], ["Total Profit (₱)", summary["Total Profit (₱)"]], ["Total Items Sold", summary["Total Items Sold"]], []);
+        wsData.push(["TRANSACTION BREAKDOWN"]);
+        wsData.push(["Date", "Transaction ID", "Product", "Quantity", "Unit Price (₱)", "Subtotal (₱)", "Discount (₱)", "Total Amount (₱)", "Profit (₱)"]);
+        rows.forEach(r => {
+            wsData.push([r.Date, r["Transaction ID"], r.Product, r.Quantity, r["Unit Price (₱)"], r["Subtotal (₱)"], r["Discount (₱)"], r["Total Amount (₱)"], r["Profit (₱)"]]);
+        });
+        const ws = XLSX.utils.aoa_to_sheet(wsData);
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, "Sales Report");
+        XLSX.writeFile(wb, `PharmaCare_${periodName}_Sales_Report.xlsx`);
+    }
+    
+    function exportMonthly() {
+        const now = new Date();
+        const currentMonth = now.getMonth();
+        const currentYear = now.getFullYear();
+        const monthlyTrans = transactions.filter(t => {
+            const tDate = new Date(t.date);
+            return tDate.getMonth() === currentMonth && tDate.getFullYear() === currentYear;
+        });
+        const monthName = now.toLocaleString('default', { month: 'long' });
+        exportToExcel(monthlyTrans, `${monthName} ${currentYear}`);
+    }
+    
+    function exportYearly() {
+        const now = new Date();
+        const currentYear = now.getFullYear();
+        const yearlyTrans = transactions.filter(t => new Date(t.date).getFullYear() === currentYear);
+        exportToExcel(yearlyTrans, `Year ${currentYear}`);
+    }
+    
+    function renderAnalytics(range) {
+        const now = new Date(); let start = new Date(); if(range==='today') start=new Date(now.getFullYear(),now.getMonth(),now.getDate()); else if(range==='7days') start.setDate(now.getDate()-7); else if(range==='30days') start.setDate(now.getDate()-30); else if(range==='year') start.setFullYear(now.getFullYear()-1);
+        const filtered = transactions.filter(t=>new Date(t.date)>=start);
+        const revenue = filtered.reduce((s,t)=>s+t.totalAmount,0); const profit = filtered.reduce((s,t)=>s+t.totalProfit,0); const items = filtered.reduce((s,t)=>s+t.items.reduce((a,i)=>a+i.quantity,0),0);
+        document.getElementById('analyticsResult').innerHTML = `<div class="stat-card">Revenue<div class="stat-number">₱${revenue.toFixed(2)}</div></div><div class="stat-card">Profit<div class="stat-number">₱${profit.toFixed(2)}</div></div><div class="stat-card">Items Sold<div class="stat-number">${items}</div></div><div class="stat-card">Transactions<div class="stat-number">${filtered.length}</div></div>`;
+        
+        if(currentUser && currentUser.role === 'admin') {
+            let totalCost = 0;
+            let totalValue = 0;
+            products.forEach(p => {
+                totalCost += p.cost * p.stock;
+                const sellingPrice = getEffectivePrice(p);
+                totalValue += sellingPrice * p.stock;
+            });
+            const inventoryStatsDiv = document.getElementById('inventoryStats');
+            inventoryStatsDiv.innerHTML = `<div class="stat-card">Total Inventory Cost<div class="stat-number">₱${totalCost.toFixed(2)}</div></div>
+                                          <div class="stat-card">Total Inventory Value (at selling price)<div class="stat-number">₱${totalValue.toFixed(2)}</div></div>`;
+        }
+    }
+    
+    function renderCashierList() {
+        const cashiers = users.filter(u => u.role === 'cashier');
+        const listDiv = document.getElementById('cashierList');
+        listDiv.innerHTML = '<h4>Cashier Accounts</h4>' + cashiers.map(c => `<div style="display:flex; justify-content:space-between; padding:8px; border-bottom:1px solid #eee;"><span>${c.username}</span><button class="del-cashier" data-user="${c.username}" style="background:#c25a5a; border:none; padding:4px 12px; border-radius:40px; color:white;">Delete</button></div>`).join('');
+        document.querySelectorAll('.del-cashier').forEach(btn=>btn.addEventListener('click',()=>{ users=users.filter(u=>u.username!==btn.dataset.user); saveUsers(); renderCashierList(); }));
+    }
+    function addCashier() {
+        const user = document.getElementById('newCashierUser').value.trim();
+        const pass = document.getElementById('newCashierPass').value.trim();
+        if(!user || !pass) return alert("Enter username/password");
+        if(users.find(u=>u.username===user)) return alert("User exists");
+        users.push({ username: user, password: pass, role: 'cashier' });
+        saveUsers();
+        document.getElementById('newCashierUser').value = '';
+        document.getElementById('newCashierPass').value = '';
+        renderCashierList();
+        alert("Cashier added");
+    }
+
+    function renderUI() { 
+        if(!currentUser) return; 
+        const isAdmin = currentUser.role === 'admin'; 
+        document.getElementById('currentUserRole').innerText = currentUser.role.toUpperCase(); 
+        document.getElementById('adminInventoryActions').classList.toggle('hidden', !isAdmin); 
+        const costHeader = document.getElementById('costHeader'); 
+        if(costHeader) costHeader.style.display = isAdmin ? 'table-cell' : 'none'; 
+        renderProductsForPOS(); 
+        renderCart(); 
+        renderInventoryTable(); 
+        renderReports(); 
+        if(isAdmin) {
+            renderAnalytics(document.querySelector('.filter-btn.active')?.dataset.range || 'today');
+        }
+        renderExpiryTab(); 
+        if(isAdmin) renderCashierList(); 
+    }
+
+    function initTabs() { 
+        const tabsContainer = document.getElementById('tabsNav'); 
+        const isAdmin = currentUser.role === 'admin';
+        let tabIds = ['posTab','inventoryTab','expiryTab','reportsTab'];
+        if(isAdmin) tabIds.push('analyticsTab');
+        if(isAdmin) tabIds.push('adminTab');
+        tabsContainer.innerHTML = tabIds.map(id => `<button class="tab-btn" data-tab="${id}"><i class="fas ${id==='posTab'?'fa-cash-register':id==='inventoryTab'?'fa-boxes':id==='expiryTab'?'fa-calendar-exclamation':id==='reportsTab'?'fa-chart-simple':'fa-chart-line'}"></i> ${id.replace('Tab','').toUpperCase()}</button>`).join('');
+        document.querySelectorAll('.tab-btn').forEach(btn=>btn.addEventListener('click',()=>{ const id=btn.dataset.tab; document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active')); btn.classList.add('active'); document.querySelectorAll('.tab-pane').forEach(p=>p.classList.remove('active-pane')); document.getElementById(id).classList.add('active-pane'); if(id==='reportsTab') renderReports(); if(id==='analyticsTab' && isAdmin) renderAnalytics(document.querySelector('.filter-btn.active')?.dataset.range||'today'); if(id==='inventoryTab') renderInventoryTable(); if(id==='expiryTab') renderExpiryTab(); if(id==='posTab') { renderProductsForPOS(); renderCart(); } })); 
+        document.querySelector('.tab-btn').click(); 
+        if(isAdmin) {
+            document.querySelectorAll('.filter-btn').forEach(btn=>btn.addEventListener('click',()=>{ document.querySelectorAll('.filter-btn').forEach(b=>b.classList.remove('active')); btn.classList.add('active'); renderAnalytics(btn.dataset.range); }));
+            document.getElementById('exportMonthlyBtn').addEventListener('click', exportMonthly);
+            document.getElementById('exportYearlyBtn').addEventListener('click', exportYearly);
+        }
+    }
+
+    function login() { 
+        const user = document.getElementById('loginUsername').value, pass = document.getElementById('loginPassword').value; 
+        const found = users.find(u=>u.username===user && u.password===pass); 
+        if(found) { 
+            currentUser = { username: found.username, role: found.role }; 
+            loadData(); 
+            document.getElementById('loginOverlay').style.display = 'none'; 
+            document.getElementById('mainApp').classList.remove('hidden'); 
+            initTabs(); 
+            renderUI(); 
+            attachGlobalEvents(); 
+        } else document.getElementById('loginError').innerText = "Invalid credentials"; 
+    }
+
+    function attachGlobalEvents() { 
+        document.getElementById('logoutBtn').onclick = () => location.reload(); 
+        document.getElementById('checkoutBtn').onclick = () => { discountActive=false; document.getElementById('discountToggleBtn').classList.remove('active'); document.getElementById('tenderedAmount').value=''; updateCheckoutUI(); document.getElementById('checkoutModal').classList.add('active'); }; 
+        document.getElementById('cancelCheckoutBtn').onclick = () => document.getElementById('checkoutModal').classList.remove('active'); 
+        document.getElementById('confirmCheckoutBtn').onclick = confirmCheckout; 
+        document.getElementById('tenderedAmount').addEventListener('input', updateCheckoutUI); 
+        document.getElementById('discountToggleBtn').onclick = () => { discountActive = !discountActive; document.getElementById('discountToggleBtn').classList.toggle('active'); updateCheckoutUI(); }; 
+        document.getElementById('openAddProductModalBtn')?.addEventListener('click',()=>document.getElementById('addProductModal').classList.add('active')); 
+        document.getElementById('cancelProductBtn').onclick = () => document.getElementById('addProductModal').classList.remove('active'); 
+        document.getElementById('saveProductBtn').onclick = addNewProduct; 
+        document.getElementById('cancelEditBtn').onclick = () => document.getElementById('editProductModal').classList.remove('active'); 
+        document.getElementById('saveEditBtn').onclick = saveEditModal; 
+        document.getElementById('addCashierBtn')?.addEventListener('click', addCashier); 
+        document.getElementById('productSearchInput').addEventListener('input', (e) => { productSearchQuery = e.target.value; renderProductsForPOS(); }); 
+        document.getElementById('inventorySearchInput').addEventListener('input', (e) => { inventorySearchQuery = e.target.value; renderInventoryTable(); }); 
+        window.onclick = (e) => { if(e.target.classList.contains('modal')) e.target.classList.remove('active'); }; 
+    }
+
+    function updateCheckoutUI() { 
+        const { total, vatAmount } = calculateCartTotals(); 
+        const discount = discountActive ? total * 0.20 : 0; 
+        const final = total - discount; 
+        const tendered = parseFloat(document.getElementById('tenderedAmount').value) || 0; 
+        document.getElementById('checkoutCartItems').innerHTML = cart.map(i=>`<div style="display:flex; justify-content:space-between;"><span>${i.quantity}x ${i.name}</span><span>₱${(i.effectivePrice*i.quantity).toFixed(2)}</span></div>`).join(''); 
+        document.getElementById('checkoutTotalsBreakdown').innerHTML = `<div>Subtotal: ₱${total.toFixed(2)}</div>${discount>0?`<div>Discount 20%: -₱${discount.toFixed(2)}</div>`:''}<div><strong>Total: ₱${final.toFixed(2)}</strong></div>`; 
+        document.getElementById('vatBreakdownBlock').innerHTML = vatAmount>0 ? `VATable Sales: ₱${(total-vatAmount).toFixed(2)} | VAT: ₱${vatAmount.toFixed(2)}` : 'VAT-Exempt'; 
+        document.getElementById('changeDue').innerHTML = `Change: ₱${(tendered-final)>=0 ? (tendered-final).toFixed(2) : '0.00'} ${tendered<final ? '(Insufficient)' : ''}`; 
+    }
+
+    document.getElementById('loginBtn').addEventListener('click', login); 
+    document.getElementById('loginPassword').addEventListener('keypress', e=>{if(e.key==='Enter') login();}); 
+    loadUsers(); 
+    function escapeHtml(s) { return String(s).replace(/[&<>]/g, m=>m==='&'?'&amp;':m==='<'?'&lt;':'&gt;'); }
+</script>
+</body>
+</html>
